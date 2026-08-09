@@ -205,7 +205,6 @@
                                     <th class="py-3 px-3 text-center">Perempuan (P)</th>
                                     <th class="py-3 px-4 text-right">Total Pegawai</th>
                                     <th class="py-3 px-4 text-right">Persentase</th>
-                                    <th class="py-3 px-3 text-center no-print">Unduh Data</th>
                                 </tr>
                             </thead>
                             <tbody id="summaryTableBody" class="divide-y divide-slate-100 text-slate-600 font-medium">
@@ -430,9 +429,6 @@
         let currentPage = 1;
         const itemsPerPage = 8;
 
-        // Holds the last rendered summary rows so per-row download buttons can look up their category
-        let lastSummaryArray = [];
-
         window.onload = function() {
             // Load from LocalStorage if exists
             const savedData = localStorage.getItem('sim_rekapan_asn_data');
@@ -523,7 +519,9 @@
             const result = {};
 
             currentData.forEach(item => {
-                const key = getCategoryKeyForItem(item, catField);
+                let key = item[catField] || 'Lainnya / Belum Didefinisikan';
+                key = String(key).trim();
+                if(!key) key = 'Lainnya';
 
                 if (!result[key]) {
                     result[key] = {
@@ -550,7 +548,6 @@
         }
 
         function renderSummaryTable(summaryArray) {
-            lastSummaryArray = summaryArray;
             const tbody = document.getElementById('summaryTableBody');
             const tfoot = document.getElementById('summaryTableFoot');
             tbody.innerHTML = '';
@@ -561,7 +558,7 @@
             let totalSum = 0;
 
             if (summaryArray.length === 0) {
-                tbody.innerHTML = `<tr><td colspan="7" class="py-6 text-center text-slate-400">Belum ada data ASN yang dapat direkap.</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data ASN yang dapat direkap.</td></tr>`;
                 tfoot.innerHTML = '';
                 return;
             }
@@ -582,11 +579,6 @@
                     <td class="py-2.5 px-3 text-center text-pink-600 font-semibold">${row.perempuan}</td>
                     <td class="py-2.5 px-4 text-right font-extrabold text-slate-800">${row.total}</td>
                     <td class="py-2.5 px-4 text-right text-indigo-600 font-bold">${percentage}%</td>
-                    <td class="py-2.5 px-3 text-center no-print">
-                        <button onclick="downloadCategoryDetail(${idx})" title="Unduh data ASN untuk kategori ini" class="inline-flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-600 rounded-lg text-[11px] font-semibold transition active:scale-95">
-                            <i class="fa-solid fa-download"></i> Unduh
-                        </button>
-                    </td>
                 `;
                 tbody.appendChild(tr);
             });
@@ -598,7 +590,6 @@
                     <td class="py-3 px-3 text-center text-pink-700 font-extrabold">${totalP}</td>
                     <td class="py-3 px-4 text-right font-extrabold text-slate-900">${totalSum}</td>
                     <td class="py-3 px-4 text-right font-extrabold text-indigo-700">100%</td>
-                    <td class="py-3 px-3 no-print"></td>
                 </tr>
             `;
         }
@@ -845,63 +836,6 @@
 
             XLSX.writeFile(workbook, `Rekapan_ASN_${catLabel.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
             showToast("File rekapan Excel berhasil diekspor!", "success");
-        }
-
-        // Derives the same grouping key used by aggregateDataByCategory, so detail exports match summary rows exactly
-        function getCategoryKeyForItem(item, catField) {
-            let key = item[catField] || 'Lainnya / Belum Didefinisikan';
-            key = String(key).trim();
-            if (!key) key = 'Lainnya';
-            return key;
-        }
-
-        // Exports every ASN record belonging to one summary-table row (e.g. Golongan Akhir = "IX", or Jenis Jabatan = "Pelaksana")
-        function downloadCategoryDetail(rowIndex) {
-            const row = lastSummaryArray[rowIndex];
-            if (!row) {
-                showToast("Baris rekapan tidak ditemukan.", "error");
-                return;
-            }
-
-            const catField = currentCategory;
-            const catObj = CATEGORY_OPTIONS.find(c => c.id === catField);
-            const catLabel = catObj ? catObj.label : "Kategori";
-
-            const matched = currentData.filter(item => getCategoryKeyForItem(item, catField) === row.category);
-
-            if (matched.length === 0) {
-                showToast("Tidak ada data detail untuk kategori ini.", "error");
-                return;
-            }
-
-            const exportRows = matched.map((d, index) => ({
-                "NO": index + 1,
-                "NIP": d.nip,
-                "NAMA PEGAWAI": d.nama,
-                "JENIS KELAMIN": d.jk,
-                "STATUS KEPEGAWAIAN": d.status,
-                "GOLONGAN / PANGKAT": d.golongan,
-                "NAMA JABATAN": d.jabatan,
-                "UNIT KERJA / OPD": d.unit_kerja,
-                "PENDIDIKAN TERAKHIR": d.pendidikan,
-                "AGAMA": d.agama
-            }));
-
-            const worksheet = XLSX.utils.json_to_sheet(exportRows);
-            worksheet['!cols'] = [
-                { wch: 5 }, { wch: 22 }, { wch: 30 }, { wch: 15 },
-                { wch: 20 }, { wch: 25 }, { wch: 32 }, { wch: 35 },
-                { wch: 25 }, { wch: 12 }
-            ];
-
-            const workbook = XLSX.utils.book_new();
-            const sheetName = ("Detail " + row.category).replace(/[\\/*?:[\]]/g, ' ').substring(0, 31);
-            XLSX.utils.book_append_sheet(workbook, worksheet, sheetName);
-
-            const fileSafeLabel = catLabel.replace(/[^a-zA-Z0-9]/g, '_');
-            const fileSafeValue = row.category.replace(/[^a-zA-Z0-9]/g, '_');
-            XLSX.writeFile(workbook, `Detail_ASN_${fileSafeLabel}_${fileSafeValue}.xlsx`);
-            showToast(`Berhasil mengunduh ${matched.length} data ASN untuk ${catLabel}: "${row.category}".`, "success");
         }
 
         function triggerFileInput() {
