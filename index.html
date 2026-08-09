@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Dashboard & Rekapan Data ASN Online</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- SheetJS (XLSX Parser & Generator) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+    
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #f1f5f9; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+        
+        @media print {
+            .no-print { display: none !important; }
+            .print-only { display: block !important; }
+            body { background: white !important; color: black !important; }
+            .print-card { border: none !important; shadow: none !important; padding: 0 !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased">
+
+    <!-- Header / Top Navigation Bar -->
+    <header class="bg-indigo-950 text-white shadow-xl border-b border-indigo-900 sticky top-0 z-30 no-print">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col sm:flex-row justify-between items-center gap-3">
+            <div class="flex items-center gap-3">
+                <div class="bg-amber-500 p-2.5 rounded-xl shadow-lg shadow-amber-500/20 flex items-center justify-center">
+                    <i class="fa-solid fa-chart-column text-2xl text-slate-950"></i>
+                </div>
+                <div>
+                    <h1 class="font-extrabold text-xl tracking-tight flex items-center gap-2">
+                        SIM-REKAP ASN <span class="bg-amber-400 text-slate-950 text-[10px] uppercase font-bold px-2 py-0.5 rounded-md">Web Edition</span>
+                    </h1>
+                    <p class="text-xs text-indigo-200/80">Sistem Informasi Rekapitulasi & Visualisasi Kepegawaian ASN</p>
+                </div>
+            </div>
+            
+            <!-- Header Quick Actions -->
+            <div class="flex items-center gap-2.5 w-full sm:w-auto justify-end">
+                <button onclick="downloadTemplateExcel()" class="inline-flex items-center gap-2 bg-emerald-600 hover:bg-emerald-500 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-md transition-all active:scale-95">
+                    <i class="fa-solid fa-file-excel text-sm"></i>
+                    <span>Download Template Master</span>
+                </button>
+                <button onclick="triggerFileInput()" class="inline-flex items-center gap-2 bg-indigo-600 hover:bg-indigo-500 text-white px-3.5 py-2 rounded-xl text-xs font-semibold shadow-md transition-all active:scale-95">
+                    <i class="fa-solid fa-cloud-arrow-up text-sm"></i>
+                    <span>Upload Excel/CSV</span>
+                </button>
+                <input type="file" id="excelFileInput" accept=".xlsx, .xls, .csv" class="hidden" onchange="handleFileUpload(event)">
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Content Area -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-grow w-full space-y-6">
+
+        <!-- Top Banner / Control Bar -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 no-print">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                
+                <!-- Status Badge and File Information -->
+                <div class="lg:col-span-4 space-y-2">
+                    <div class="flex items-center gap-2">
+                        <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Sumber Data:</span>
+                        <span id="badgeDataStatus" class="bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1 rounded-full border border-indigo-200/60 inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-database text-xs text-indigo-500"></i> Demo Dataset
+                        </span>
+                    </div>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        Data otomatis tersimpan lokal di browser. Anda bisa menggunakan data bawaan, mengunduh format template, atau langsung mengunggah file Excel instansi Anda.
+                    </p>
+                    <div class="flex items-center gap-2 pt-1">
+                        <button onclick="resetToDemoData()" class="text-xs text-slate-600 hover:text-indigo-600 font-medium inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 px-2.5 py-1.5 rounded-lg transition">
+                            <i class="fa-solid fa-rotate-left text-slate-500"></i> Reset ke Data Demo
+                        </button>
+                        <button onclick="clearAllData()" class="text-xs text-rose-600 hover:text-rose-700 font-medium inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-100 px-2.5 py-1.5 rounded-lg transition">
+                            <i class="fa-solid fa-trash-can"></i> Kosongkan Data
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Aggregation Categories Selector -->
+                <div class="lg:col-span-8 border-t lg:border-t-0 lg:border-l border-slate-200 pt-4 lg:pt-0 lg:pl-6">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-sliders text-amber-500"></i> Pilih Judul / Kategori Rekapan ASN
+                        </h2>
+                        <span class="text-[11px] text-slate-400 font-medium">Klik kategori untuk analisis instan</span>
+                    </div>
+
+                    <!-- Category Button Grid -->
+                    <div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-6 gap-2" id="categoryButtonsContainer">
+                        <!-- Populated by JavaScript -->
+                    </div>
+                </div>
+
+            </div>
+        </div>
+
+        <!-- Key Statistics Dashboard Cards -->
+        <div class="grid grid-cols-2 sm:grid-cols-2 lg:grid-cols-4 gap-4 no-print">
+            <div class="bg-white p-4.5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between hover:border-indigo-200 transition">
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Total Pegawai ASN</p>
+                    <h3 class="text-2xl font-extrabold text-slate-900 mt-0.5" id="statTotalAsn">0</h3>
+                    <p class="text-[11px] text-slate-500 mt-1">Terdaftar dalam database</p>
+                </div>
+                <div class="w-12 h-12 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center text-xl font-bold shadow-inner">
+                    <i class="fa-solid fa-users"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4.5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between hover:border-blue-200 transition">
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Jumlah PNS</p>
+                    <h3 class="text-2xl font-extrabold text-blue-700 mt-0.5" id="statTotalPns">0</h3>
+                    <p class="text-[11px] text-slate-500 mt-1" id="statPnsPercent">0% dari total ASN</p>
+                </div>
+                <div class="w-12 h-12 bg-blue-50 text-blue-600 rounded-xl flex items-center justify-center text-xl font-bold shadow-inner">
+                    <i class="fa-solid fa-id-card"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4.5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between hover:border-emerald-200 transition">
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Jumlah PPPK</p>
+                    <h3 class="text-2xl font-extrabold text-emerald-700 mt-0.5" id="statTotalPppk">0</h3>
+                    <p class="text-[11px] text-slate-500 mt-1" id="statPppkPercent">0% dari total ASN</p>
+                </div>
+                <div class="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center text-xl font-bold shadow-inner">
+                    <i class="fa-solid fa-user-check"></i>
+                </div>
+            </div>
+
+            <div class="bg-white p-4.5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center justify-between hover:border-amber-200 transition">
+                <div>
+                    <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Unit Kerja / OPD</p>
+                    <h3 class="text-2xl font-extrabold text-amber-600 mt-0.5" id="statTotalUnit">0</h3>
+                    <p class="text-[11px] text-slate-500 mt-1">Sator / Entitas Terdata</p>
+                </div>
+                <div class="w-12 h-12 bg-amber-50 text-amber-600 rounded-xl flex items-center justify-center text-xl font-bold shadow-inner">
+                    <i class="fa-solid fa-building-columns"></i>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart & Summary Table Combined Section -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 print-card">
+            
+            <!-- Graphic Chart Section (5 cols) -->
+            <div class="lg:col-span-5 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-col no-print">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-chart-pie text-indigo-600"></i> Visualisasi Data Rekapan
+                        </h3>
+                        <p class="text-[11px] text-slate-400">Grafik distribusi ASN berdasarkan kategori</p>
+                    </div>
+                    
+                    <div class="flex bg-slate-100 p-1 rounded-xl text-xs font-medium">
+                        <button id="btnChartBar" onclick="toggleChartType('bar')" class="px-2.5 py-1 rounded-lg text-slate-800 bg-white shadow-sm transition">Bar</button>
+                        <button id="btnChartDoughnut" onclick="toggleChartType('doughnut')" class="px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 transition">Pie</button>
+                        <button id="btnChartPolar" onclick="toggleChartType('polarArea')" class="px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 transition">Polar</button>
+                    </div>
+                </div>
+                
+                <div class="relative flex-grow min-h-[300px] flex items-center justify-center pt-2">
+                    <canvas id="rekapChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Rekapan Table Section (7 cols) -->
+            <div class="lg:col-span-7 bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 flex flex-col justify-between">
+                <div>
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                                <i class="fa-solid fa-table-cells text-emerald-600"></i> Tabel Rekapan Data ASN
+                            </h3>
+                            <p class="text-xs text-slate-500" id="summarySubTitle">Distribusi Pegawai berdasarkan Kategori Terpilih</p>
+                        </div>
+                        <span id="summaryTitleBadge" class="text-xs font-bold bg-indigo-50 text-indigo-700 px-3 py-1 rounded-lg border border-indigo-200/60 self-start sm:self-auto">
+                            Kategori: Status Kepegawaian
+                        </span>
+                    </div>
+
+                    <div class="overflow-x-auto custom-scrollbar rounded-xl border border-slate-200">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider">
+                                    <th class="py-3 px-3 text-center w-10">No</th>
+                                    <th class="py-3 px-4" id="tableHeaderCategory">Kategori</th>
+                                    <th class="py-3 px-3 text-center">Laki-Laki (L)</th>
+                                    <th class="py-3 px-3 text-center">Perempuan (P)</th>
+                                    <th class="py-3 px-4 text-right">Total Pegawai</th>
+                                    <th class="py-3 px-4 text-right">Persentase</th>
+                                </tr>
+                            </thead>
+                            <tbody id="summaryTableBody" class="divide-y divide-slate-100 text-slate-600 font-medium">
+                                <!-- Dynamic Rows injected by JS -->
+                            </tbody>
+                            <tfoot id="summaryTableFoot" class="bg-slate-50 font-bold text-slate-900 border-t-2 border-slate-200">
+                                <!-- Footer summary -->
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Export & Action Controls for Rekapan -->
+                <div class="mt-5 pt-3 border-t border-slate-100 flex flex-wrap justify-between items-center gap-2 no-print">
+                    <span class="text-[11px] text-slate-400">Siap diekspor ke Excel atau dicetak langsung</span>
+                    <div class="flex items-center gap-2">
+                        <button onclick="window.print()" class="px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition inline-flex items-center gap-1.5">
+                            <i class="fa-solid fa-print text-slate-600"></i> Cetak Laporan
+                        </button>
+                        <button onclick="exportSummaryExcel()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold rounded-xl shadow transition inline-flex items-center gap-1.5 active:scale-95">
+                            <i class="fa-solid fa-file-excel"></i> Ekspor Rekapan (.xlsx)
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Raw Individual Data Table Section -->
+        <div class="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 no-print">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
+                <div>
+                    <h3 class="font-bold text-slate-800 text-base flex items-center gap-2">
+                        <i class="fa-solid fa-database text-indigo-600"></i> Detail Database Pegawai ASN
+                    </h3>
+                    <p class="text-xs text-slate-500">Seluruh entitas data ASN individu yang tersimpan dalam sistem</p>
+                </div>
+
+                <!-- Filters & Search Inputs -->
+                <div class="flex flex-wrap items-center gap-2.5">
+                    
+                    <!-- Search Input -->
+                    <div class="relative min-w-[220px]">
+                        <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs"></i>
+                        <input type="text" id="searchTableInput" oninput="onFilterOrSearchChange()" placeholder="Cari Nama, NIP, Unit Kerja..." class="w-full pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition">
+                    </div>
+
+                    <!-- Filter Status -->
+                    <select id="filterStatus" onchange="onFilterOrSearchChange()" class="py-2 px-3 bg-slate-50 border border-slate-200 rounded-xl text-xs text-slate-700 font-medium focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/20">
+                        <option value="">Semua Status</option>
+                        <option value="PNS">PNS</option>
+                        <option value="PPPK">PPPK</option>
+                        <option value="CPNS">CPNS</option>
+                    </select>
+
+                    <button onclick="openAddModal()" class="py-2 px-3.5 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl text-xs font-semibold shadow transition inline-flex items-center gap-1.5 active:scale-95">
+                        <i class="fa-solid fa-user-plus text-xs"></i> Tambah ASN
+                    </button>
+                </div>
+            </div>
+
+            <!-- Individual Data Table -->
+            <div class="overflow-x-auto custom-scrollbar border border-slate-200 rounded-xl">
+                <table class="w-full text-left text-xs border-collapse min-w-[950px]">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-700 font-bold border-b border-slate-200 uppercase tracking-wider">
+                            <th class="py-3 px-3 text-center w-10">No</th>
+                            <th class="py-3 px-3">NIP</th>
+                            <th class="py-3 px-3">Nama Pegawai</th>
+                            <th class="py-3 px-2 text-center">JK</th>
+                            <th class="py-3 px-3">Status</th>
+                            <th class="py-3 px-3">Gol / Pangkat</th>
+                            <th class="py-3 px-3">Jabatan</th>
+                            <th class="py-3 px-3">Unit Kerja / OPD</th>
+                            <th class="py-3 px-3">Pendidikan</th>
+                            <th class="py-3 px-3 text-center w-20">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="rawDataTableBody" class="divide-y divide-slate-100 text-slate-600 font-medium">
+                        <!-- Dynamic Rows -->
+                    </tbody>
+                </table>
+            </div>
+
+            <!-- Empty State Notice -->
+            <div id="noDataNotice" class="hidden py-10 text-center text-slate-400">
+                <i class="fa-solid fa-folder-open text-4xl mb-2 text-slate-300"></i>
+                <p class="text-xs font-medium">Tidak ada data pegawai ASN yang sesuai pencarian/filter.</p>
+            </div>
+
+            <!-- Table Footer with Pagination Controls -->
+            <div class="mt-4 flex flex-col sm:flex-row justify-between items-center gap-3 text-xs text-slate-500">
+                <div id="paginationInfo">
+                    Menampilkan 0 data
+                </div>
+                <div class="flex items-center gap-1.5" id="paginationControls">
+                    <!-- Pagination buttons generated by JS -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Add/Edit ASN -->
+    <div id="asnModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-4 transform transition-all scale-100">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+                <h3 class="font-bold text-slate-800 text-base flex items-center gap-2" id="modalTitle">
+                    <i class="fa-solid fa-user-plus text-indigo-600"></i> Form Data ASN
+                </h3>
+                <button onclick="closeAsnModal()" class="text-slate-400 hover:text-slate-600 p-1 rounded-lg">
+                    <i class="fa-solid fa-xmark text-lg"></i>
+                </button>
+            </div>
+
+            <form id="asnForm" onsubmit="saveAsnForm(event)" class="space-y-3">
+                <input type="hidden" id="editIndex" value="-1">
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">NIP</label>
+                        <input type="text" id="inputNip" required placeholder="198203..." class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Nama Lengkap</label>
+                        <input type="text" id="inputNama" required placeholder="Nama & Gelar" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Jenis Kelamin</label>
+                        <select id="inputJk" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                            <option value="Laki-laki">Laki-laki</option>
+                            <option value="Perempuan">Perempuan</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Status Kepegawaian</label>
+                        <select id="inputStatus" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                            <option value="PNS">PNS</option>
+                            <option value="PPPK">PPPK</option>
+                            <option value="CPNS">CPNS</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Golongan / Pangkat</label>
+                        <input type="text" id="inputGolongan" placeholder="contoh: III/c - Penata" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Nama Jabatan</label>
+                        <input type="text" id="inputJabatan" placeholder="Jabatan Fungsional/Pelaksana" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Unit Kerja / OPD</label>
+                        <input type="text" id="inputUnitKerja" required placeholder="Dinas / Badan / Kantor" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold uppercase text-slate-500 mb-1">Pendidikan Terakhir</label>
+                        <input type="text" id="inputPendidikan" placeholder="S1 Teknik / S2 Manajemen" class="w-full px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs focus:bg-white focus:ring-2 focus:ring-indigo-500/20 focus:outline-none">
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-3 border-t border-slate-100">
+                    <button type="button" onclick="closeAsnModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold rounded-xl transition">Batal</button>
+                    <button type="submit" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold rounded-xl shadow transition">Simpan Data</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Toast Notification Container -->
+    <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Footer -->
+    <footer class="bg-slate-900 text-slate-400 text-xs py-5 text-center border-t border-slate-800 mt-10 no-print">
+        <p>© 2026 SIM-REKAP ASN — Sistem Olah & Rekapitulasi Data Kepegawaian Web App</p>
+    </footer>
+
+    <script>
+        // Default Sample ASN Dataset
+        const DEMO_ASN_DATA = [
+            { nip: "198203152006041001", nama: "Ahmad Subagja, S.Kom.", jk: "Laki-laki", status: "PNS", golongan: "III/c - Penata", jabatan: "Pranata Komputer Ahli Muda", unit_kerja: "Dinas Komunikasi dan Informatika", pendidikan: "S1 Teknik Informatika", agama: "Islam" },
+            { nip: "198507202010012003", nama: "Siti Rahmawati, S.Pd.", jk: "Perempuan", status: "PNS", golongan: "III/b - Penata Muda Tk.I", jabatan: "Guru Madya", unit_kerja: "Dinas Pendidikan & Kebudayaan", pendidikan: "S1 Pendidikan Matematika", agama: "Islam" },
+            { nip: "199011052022211002", nama: "Budi Santoso, A.Md.", jk: "Laki-laki", status: "PPPK", golongan: "VII - PPPK", jabatan: "Pengelola Sistem Informasi", unit_kerja: "Dinas Komunikasi dan Informatika", pendidikan: "D3 Manajemen Informatika", agama: "Islam" },
+            { nip: "198804122015032001", nama: "Dr. Ni Luh Putu Devi, M.Si.", jk: "Perempuan", status: "PNS", golongan: "IV/a - Pembina", jabatan: "Kepala Bidang Layanan e-Gov", unit_kerja: "Dinas Komunikasi dan Informatika", pendidikan: "S3 Administrasi Publik", agama: "Hindu" },
+            { nip: "199308182023212005", nama: "Dewi Lestari, S.Kep.", jk: "Perempuan", status: "PPPK", golongan: "IX - PPPK", jabatan: "Perawat Ahli Pertama", unit_kerja: "Dinas Kesehatan / RSUD", pendidikan: "S1 Keperawatan", agama: "Katolik" },
+            { nip: "197901022005011004", nama: "Hendra Wijaya, S.E., M.M.", jk: "Laki-laki", status: "PNS", golongan: "IV/b - Pembina Tk.I", jabatan: "Sekretaris Dinas", unit_kerja: "Badan Pengelola Keuangan Daerah", pendidikan: "S2 Manajemen", agama: "Kristen" },
+            { nip: "199502142020121003", nama: "Eko Prasetyo, S.STP", jk: "Laki-laki", status: "PNS", golongan: "III/a - Penata Muda", jabatan: "Analis Kebijakan Pertama", unit_kerja: "Sekretariat Daerah", pendidikan: "S1 D-IV IPDN", agama: "Islam" },
+            { nip: "199106252021022002", nama: "Rina Kartika, S.T.", jk: "Perempuan", status: "PNS", golongan: "III/a - Penata Muda", jabatan: "Teknik Jalan dan Jembatan", unit_kerja: "Dinas Pekerjaan Umum", pendidikan: "S1 Teknik Sipil", agama: "Islam" },
+            { nip: "198709302022211008", nama: "Yohanes Setiawan, S.T.", jk: "Laki-laki", status: "PPPK", golongan: "IX - PPPK", jabatan: "Analis Bangunan Gedung", unit_kerja: "Dinas Pekerjaan Umum", pendidikan: "S1 Teknik Sipil", agama: "Kristen" },
+            { nip: "199803212024011001", nama: "Rizky Ramadhan, S.Tr.IP", jk: "Laki-laki", status: "CPNS", golongan: "III/a - Penata Muda", jabatan: "Pengawas Pemerintahan", unit_kerja: "Inspektorat Daerah", pendidikan: "D-IV Pemerintahan", agama: "Islam" },
+            { nip: "198312012008042002", nama: "Sri Wahyuni, S.Sos.", jk: "Perempuan", status: "PNS", golongan: "III/d - Penata Tk.I", jabatan: "Analis Kepegawaian Muda", unit_kerja: "Badan Kepegawaian & BKPSDM", pendidikan: "S1 Ilmu Komunikasi", agama: "Islam" },
+            { nip: "199205102019031005", nama: "Fajar Nugraha, S.H.", jk: "Laki-laki", status: "PNS", golongan: "III/b - Penata Muda Tk.I", jabatan: "Perancang Peraturan UU", unit_kerja: "Sekretariat Daerah", pendidikan: "S1 Hukum", agama: "Islam" },
+            { nip: "198610152023212009", nama: "Maria Ulfa, A.Md.Keb.", jk: "Perempuan", status: "PPPK", golongan: "VII - PPPK", jabatan: "Bidan Terampil", unit_kerja: "Dinas Kesehatan / Puskesmas", pendidikan: "D3 Kebidanan", agama: "Islam" },
+            { nip: "197808222003121002", nama: "Drs. Bambang Hermanto", jk: "Laki-laki", status: "PNS", golongan: "IV/c - Pembina Utama Muda", jabatan: "Kepala Dinas", unit_kerja: "Dinas Pendidikan & Kebudayaan", pendidikan: "S1 Pendidikan", agama: "Islam" },
+            { nip: "199407042022211003", nama: "Agus Pratama, S.P.", jk: "Laki-laki", status: "PPPK", golongan: "IX - PPPK", jabatan: "Penyuluh Pertanian Ahli", unit_kerja: "Dinas Pertanian & Ketahanan Pangan", pendidikan: "S1 Pertanian", agama: "Islam" }
+        ];
+
+        // Column Config for Categorization
+        const CATEGORY_OPTIONS = [
+            { id: "golongan", label: "Golongan Akhir", icon: "fa-layer-group" },
+            { id: "jabatan", label: "Jenis Jabatan", icon: "fa-briefcase" },
+            { id: "pendidikan", label: "Tingkat Pendidikan", icon: "fa-graduation-cap" },
+            { id: "unit_kerja", label: "Unor", icon: "fa-building" },
+            { id: "jk", label: "Jenis Kelamin", icon: "fa-venus-mars" },
+            { id: "status", label: "Status ASN", icon: "fa-id-card" }
+        ];
+
+        // App State
+        let currentData = [];
+        let currentCategory = "golongan";
+        let chartInstance = null;
+        let chartType = "bar";
+        
+        // Pagination state
+        let currentPage = 1;
+        const itemsPerPage = 8;
+
+        window.onload = function() {
+            // Load from LocalStorage if exists
+            const savedData = localStorage.getItem('sim_rekapan_asn_data');
+            if (savedData) {
+                try {
+                    currentData = JSON.parse(savedData);
+                } catch (e) {
+                    currentData = [...DEMO_ASN_DATA];
+                }
+            } else {
+                currentData = [...DEMO_ASN_DATA];
+            }
+
+            renderCategoryButtons();
+            processAndRenderAll();
+        };
+
+        function saveDataToLocalStorage() {
+            localStorage.setItem('sim_rekapan_asn_data', JSON.stringify(currentData));
+        }
+
+        function renderCategoryButtons() {
+            const container = document.getElementById('categoryButtonsContainer');
+            container.innerHTML = '';
+
+            CATEGORY_OPTIONS.forEach(cat => {
+                const isActive = cat.id === currentCategory;
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.onclick = () => selectCategory(cat.id);
+                btn.className = `p-2.5 rounded-xl border text-left transition-all flex flex-col justify-between gap-2.5 ${
+                    isActive 
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-md ring-2 ring-indigo-300' 
+                        : 'bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200'
+                }`;
+                
+                btn.innerHTML = `
+                    <div class="flex items-center justify-between w-full">
+                        <i class="fa-solid ${cat.icon} text-sm ${isActive ? 'text-amber-300' : 'text-indigo-500'}"></i>
+                        ${isActive ? '<i class="fa-solid fa-circle-check text-[10px] text-amber-300"></i>' : ''}
+                    </div>
+                    <span class="text-[11px] font-bold leading-tight">${cat.label}</span>
+                `;
+                container.appendChild(btn);
+            });
+
+            const catObj = CATEGORY_OPTIONS.find(c => c.id === currentCategory);
+            document.getElementById('summaryTitleBadge').innerText = `Berdasarkan: ${catObj ? catObj.label : ''}`;
+            document.getElementById('tableHeaderCategory').innerText = catObj ? catObj.label : 'Kategori';
+            document.getElementById('summarySubTitle').innerText = `Rekapan Pegawai berdasarkan ${catObj ? catObj.label : 'Kategori Terpilih'}`;
+        }
+
+        function selectCategory(catId) {
+            currentCategory = catId;
+            renderCategoryButtons();
+            processAndRenderAll();
+        }
+
+        function processAndRenderAll() {
+            updateOverviewStats();
+            const rekapData = aggregateDataByCategory(currentCategory);
+            renderSummaryTable(rekapData);
+            renderChart(rekapData);
+            renderDataTable();
+        }
+
+        function updateOverviewStats() {
+            const total = currentData.length;
+            document.getElementById('statTotalAsn').innerText = total;
+            
+            const pnsCount = currentData.filter(d => (d.status || '').toUpperCase().includes('PNS') && !(d.status || '').toUpperCase().includes('PPPK')).length;
+            const pppkCount = currentData.filter(d => (d.status || '').toUpperCase().includes('PPPK')).length;
+            
+            const uniqueUnits = new Set(currentData.map(d => (d.unit_kerja || 'Lainnya').trim())).size;
+
+            document.getElementById('statTotalPns').innerText = pnsCount;
+            document.getElementById('statTotalPppk').innerText = pppkCount;
+            document.getElementById('statTotalUnit').innerText = uniqueUnits;
+
+            const pnsPct = total > 0 ? ((pnsCount / total) * 100).toFixed(1) : '0';
+            const pppkPct = total > 0 ? ((pppkCount / total) * 100).toFixed(1) : '0';
+
+            document.getElementById('statPnsPercent').innerText = `${pnsPct}% dari total ASN`;
+            document.getElementById('statPppkPercent').innerText = `${pppkPct}% dari total ASN`;
+        }
+
+        function aggregateDataByCategory(catField) {
+            const result = {};
+
+            currentData.forEach(item => {
+                let key = item[catField] || 'Lainnya / Belum Didefinisikan';
+                key = String(key).trim();
+                if(!key) key = 'Lainnya';
+
+                if (!result[key]) {
+                    result[key] = {
+                        category: key,
+                        laki: 0,
+                        perempuan: 0,
+                        total: 0
+                    };
+                }
+
+                const jk = String(item.jk || '').toLowerCase();
+                if (jk.includes('laki') || jk === 'l') {
+                    result[key].laki++;
+                } else if (jk.includes('perempuan') || jk.includes('wanita') || jk === 'p') {
+                    result[key].perempuan++;
+                } else {
+                    result[key].laki++;
+                }
+
+                result[key].total++;
+            });
+
+            return Object.values(result).sort((a, b) => b.total - a.total);
+        }
+
+        function renderSummaryTable(summaryArray) {
+            const tbody = document.getElementById('summaryTableBody');
+            const tfoot = document.getElementById('summaryTableFoot');
+            tbody.innerHTML = '';
+
+            const grandTotal = currentData.length || 1;
+            let totalL = 0;
+            let totalP = 0;
+            let totalSum = 0;
+
+            if (summaryArray.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="py-6 text-center text-slate-400">Belum ada data ASN yang dapat direkap.</td></tr>`;
+                tfoot.innerHTML = '';
+                return;
+            }
+
+            summaryArray.forEach((row, idx) => {
+                totalL += row.laki;
+                totalP += row.perempuan;
+                totalSum += row.total;
+
+                const percentage = ((row.total / grandTotal) * 100).toFixed(1);
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 text-slate-400 text-center">${idx + 1}</td>
+                    <td class="py-2.5 px-4 font-bold text-slate-800">${escapeHtml(row.category)}</td>
+                    <td class="py-2.5 px-3 text-center text-blue-600 font-semibold">${row.laki}</td>
+                    <td class="py-2.5 px-3 text-center text-pink-600 font-semibold">${row.perempuan}</td>
+                    <td class="py-2.5 px-4 text-right font-extrabold text-slate-800">${row.total}</td>
+                    <td class="py-2.5 px-4 text-right text-indigo-600 font-bold">${percentage}%</td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            tfoot.innerHTML = `
+                <tr class="bg-slate-100/90">
+                    <td colspan="2" class="py-3 px-4 text-right font-extrabold text-slate-900">TOTAL KESELURUHAN:</td>
+                    <td class="py-3 px-3 text-center text-blue-700 font-extrabold">${totalL}</td>
+                    <td class="py-3 px-3 text-center text-pink-700 font-extrabold">${totalP}</td>
+                    <td class="py-3 px-4 text-right font-extrabold text-slate-900">${totalSum}</td>
+                    <td class="py-3 px-4 text-right font-extrabold text-indigo-700">100%</td>
+                </tr>
+            `;
+        }
+
+        function renderChart(summaryArray) {
+            const ctx = document.getElementById('rekapChart').getContext('2d');
+
+            if (chartInstance) {
+                chartInstance.destroy();
+            }
+
+            const labels = summaryArray.map(item => item.category);
+            const dataTotal = summaryArray.map(item => item.total);
+
+            const palette = [
+                '#4f46e5', '#06b6d4', '#10b981', '#f59e0b', '#ec4899', 
+                '#8b5cf6', '#3b82f6', '#14b8a6', '#f97316', '#6366f1'
+            ];
+
+            const isBar = chartType === 'bar';
+
+            chartInstance = new Chart(ctx, {
+                type: chartType,
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Jumlah Pegawai',
+                        data: dataTotal,
+                        backgroundColor: isBar ? '#4f46e5' : palette,
+                        borderRadius: isBar ? 8 : 0,
+                        borderWidth: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            display: !isBar,
+                            position: 'bottom',
+                            labels: { font: { family: 'Inter', size: 10 } }
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    const val = context.raw;
+                                    const total = currentData.length;
+                                    const pct = total > 0 ? ((val / total) * 100).toFixed(1) : 0;
+                                    return ` Total: ${val} ASN (${pct}%)`;
+                                }
+                            }
+                        }
+                    },
+                    scales: isBar ? {
+                        y: { beginAtZero: true, ticks: { precision: 0 } },
+                        x: {
+                            ticks: {
+                                callback: function(val, idx) {
+                                    const label = this.getLabelForValue(idx);
+                                    return label.length > 12 ? label.substr(0, 12) + '…' : label;
+                                }
+                            }
+                        }
+                    } : {}
+                }
+            });
+        }
+
+        function toggleChartType(type) {
+            chartType = type;
+            const btnBar = document.getElementById('btnChartBar');
+            const btnDoughnut = document.getElementById('btnChartDoughnut');
+            const btnPolar = document.getElementById('btnChartPolar');
+
+            [btnBar, btnDoughnut, btnPolar].forEach(b => {
+                b.className = "px-2.5 py-1 rounded-lg text-slate-500 hover:text-slate-800 transition";
+            });
+
+            if (type === 'bar') btnBar.className = "px-2.5 py-1 rounded-lg text-slate-800 bg-white shadow-sm transition";
+            if (type === 'doughnut') btnDoughnut.className = "px-2.5 py-1 rounded-lg text-slate-800 bg-white shadow-sm transition";
+            if (type === 'polarArea') btnPolar.className = "px-2.5 py-1 rounded-lg text-slate-800 bg-white shadow-sm transition";
+
+            renderChart(aggregateDataByCategory(currentCategory));
+        }
+
+        function onFilterOrSearchChange() {
+            currentPage = 1;
+            renderDataTable();
+        }
+
+        function renderDataTable() {
+            const tbody = document.getElementById('rawDataTableBody');
+            const noData = document.getElementById('noDataNotice');
+            const searchVal = (document.getElementById('searchTableInput').value || '').toLowerCase();
+            const filterStatusVal = document.getElementById('filterStatus').value;
+
+            tbody.innerHTML = '';
+
+            const filtered = currentData.filter(item => {
+                const matchSearch = 
+                    (item.nip || '').toLowerCase().includes(searchVal) ||
+                    (item.nama || '').toLowerCase().includes(searchVal) ||
+                    (item.unit_kerja || '').toLowerCase().includes(searchVal) ||
+                    (item.jabatan || '').toLowerCase().includes(searchVal) ||
+                    (item.golongan || '').toLowerCase().includes(searchVal);
+
+                const matchStatus = filterStatusVal === '' || (item.status || '').toUpperCase().includes(filterStatusVal.toUpperCase());
+
+                return matchSearch && matchStatus;
+            });
+
+            if (filtered.length === 0) {
+                noData.classList.remove('hidden');
+                document.getElementById('paginationInfo').innerText = "Menampilkan 0 data";
+                document.getElementById('paginationControls').innerHTML = "";
+                return;
+            } else {
+                noData.classList.add('hidden');
+            }
+
+            // Pagination calculation
+            const totalItems = filtered.length;
+            const totalPages = Math.ceil(totalItems / itemsPerPage);
+            if (currentPage > totalPages) currentPage = totalPages;
+
+            const startIndex = (currentPage - 1) * itemsPerPage;
+            const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+            const paginatedItems = filtered.slice(startIndex, endIndex);
+
+            paginatedItems.forEach((item, idx) => {
+                const realIndex = currentData.indexOf(item);
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition border-b border-slate-100";
+
+                const isPppk = (item.status || '').toUpperCase().includes('PPPK');
+                const statusBadge = isPppk 
+                    ? '<span class="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-md font-bold text-[10px] border border-emerald-200">PPPK</span>'
+                    : '<span class="bg-blue-50 text-blue-700 px-2 py-0.5 rounded-md font-bold text-[10px] border border-blue-200">PNS</span>';
+
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 text-center text-slate-400 font-normal">${startIndex + idx + 1}</td>
+                    <td class="py-2.5 px-3 font-mono text-slate-700 font-medium">${escapeHtml(item.nip || '-')}</td>
+                    <td class="py-2.5 px-3 font-bold text-slate-800">${escapeHtml(item.nama || '-')}</td>
+                    <td class="py-2.5 px-2 text-center text-slate-600">${escapeHtml(item.jk || '-')}</td>
+                    <td class="py-2.5 px-3">${statusBadge}</td>
+                    <td class="py-2.5 px-3 font-medium text-slate-700">${escapeHtml(item.golongan || '-')}</td>
+                    <td class="py-2.5 px-3 text-slate-600">${escapeHtml(item.jabatan || '-')}</td>
+                    <td class="py-2.5 px-3 text-slate-700 font-medium">${escapeHtml(item.unit_kerja || '-')}</td>
+                    <td class="py-2.5 px-3 text-slate-500">${escapeHtml(item.pendidikan || '-')}</td>
+                    <td class="py-2.5 px-3 text-center">
+                        <div class="flex items-center justify-center gap-1">
+                            <button onclick="openEditModal(${realIndex})" class="p-1.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition" title="Edit">
+                                <i class="fa-solid fa-pen-to-square"></i>
+                            </button>
+                            <button onclick="deleteAsnItem(${realIndex})" class="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition" title="Hapus">
+                                <i class="fa-solid fa-trash"></i>
+                            </button>
+                        </div>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Update Pagination UI
+            document.getElementById('paginationInfo').innerText = `Menampilkan ${startIndex + 1} - ${endIndex} dari ${totalItems} ASN`;
+            renderPaginationControls(totalPages);
+        }
+
+        function renderPaginationControls(totalPages) {
+            const container = document.getElementById('paginationControls');
+            container.innerHTML = '';
+
+            if (totalPages <= 1) return;
+
+            const prevBtn = document.createElement('button');
+            prevBtn.className = `px-2.5 py-1 rounded-lg border text-xs font-semibold ${currentPage === 1 ? 'opacity-50 cursor-not-allowed bg-slate-100' : 'bg-white hover:bg-slate-50 text-slate-700'}`;
+            prevBtn.innerHTML = '<i class="fa-solid fa-chevron-left"></i>';
+            prevBtn.disabled = currentPage === 1;
+            prevBtn.onclick = () => { currentPage--; renderDataTable(); };
+            container.appendChild(prevBtn);
+
+            for (let i = 1; i <= totalPages; i++) {
+                const btn = document.createElement('button');
+                btn.className = `px-3 py-1 rounded-lg text-xs font-bold transition ${i === currentPage ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white border text-slate-700 hover:bg-slate-50'}`;
+                btn.innerText = i;
+                btn.onclick = () => { currentPage = i; renderDataTable(); };
+                container.appendChild(btn);
+            }
+
+            const nextBtn = document.createElement('button');
+            nextBtn.className = `px-2.5 py-1 rounded-lg border text-xs font-semibold ${currentPage === totalPages ? 'opacity-50 cursor-not-allowed bg-slate-100' : 'bg-white hover:bg-slate-50 text-slate-700'}`;
+            nextBtn.innerHTML = '<i class="fa-solid fa-chevron-right"></i>';
+            nextBtn.disabled = currentPage === totalPages;
+            nextBtn.onclick = () => { currentPage++; renderDataTable(); };
+            container.appendChild(nextBtn);
+        }
+
+        function downloadTemplateExcel() {
+            const templateRows = currentData.map((d, index) => ({
+                "NO": index + 1,
+                "NIP": d.nip,
+                "NAMA PEGAWAI": d.nama,
+                "JENIS KELAMIN": d.jk,
+                "STATUS KEPEGAWAIAN": d.status,
+                "GOLONGAN / PANGKAT": d.golongan,
+                "NAMA JABATAN": d.jabatan,
+                "UNIT KERJA / OPD": d.unit_kerja,
+                "PENDIDIKAN TERAKHIR": d.pendidikan,
+                "AGAMA": d.agama
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(templateRows);
+            worksheet['!cols'] = [
+                { wch: 5 }, { wch: 22 }, { wch: 30 }, { wch: 15 },
+                { wch: 20 }, { wch: 25 }, { wch: 32 }, { wch: 35 },
+                { wch: 25 }, { wch: 12 }
+            ];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Master Data ASN");
+            XLSX.writeFile(workbook, "Template_Master_Data_ASN.xlsx");
+            showToast("Template Excel berhasil diunduh!", "success");
+        }
+
+        function exportSummaryExcel() {
+            const summaryArray = aggregateDataByCategory(currentCategory);
+            const catObj = CATEGORY_OPTIONS.find(c => c.id === currentCategory);
+            const catLabel = catObj ? catObj.label : "Kategori";
+
+            const grandTotal = currentData.length || 1;
+
+            const exportRows = summaryArray.map((row, idx) => ({
+                "NO": idx + 1,
+                [catLabel.toUpperCase()]: row.category,
+                "LAKI-LAKI": row.laki,
+                "PEREMPUAN": row.perempuan,
+                "TOTAL PEGAWAI": row.total,
+                "PERSENTASE (%)": ((row.total / grandTotal) * 100).toFixed(2) + "%"
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(exportRows);
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Rekapan " + catLabel);
+
+            XLSX.writeFile(workbook, `Rekapan_ASN_${catLabel.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`);
+            showToast("File rekapan Excel berhasil diekspor!", "success");
+        }
+
+        function triggerFileInput() {
+            document.getElementById('excelFileInput').click();
+        }
+
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const jsonRaw = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+                    if (!jsonRaw || jsonRaw.length === 0) {
+                        showToast("File Excel kosong atau tidak terbaca!", "error");
+                        return;
+                    }
+
+                    const parsedData = jsonRaw.map(row => {
+                        const keys = Object.keys(row);
+                        const getVal = (possibleKeys) => {
+                            const foundKey = keys.find(k => 
+                                possibleKeys.some(pk => k.toLowerCase().replace(/[^a-z]/g, '').includes(pk))
+                            );
+                            return foundKey ? String(row[foundKey]).trim() : '';
+                        };
+
+                        return {
+                            nip: getVal(['nip']),
+                            nama: getVal(['nama', 'pegawai']),
+                            jk: getVal(['kelamin', 'jk', 'gender']),
+                            status: getVal(['status', 'kepegawaian']),
+                            golongan: getVal(['golongan', 'pangkat', 'gol']),
+                            jabatan: getVal(['jabatan']),
+                            unit_kerja: getVal(['unit', 'opd', 'skpd', 'dinas', 'instansi']),
+                            pendidikan: getVal(['pendidikan', 'ijazah']),
+                            agama: getVal(['agama'])
+                        };
+                    });
+
+                    currentData = parsedData;
+                    saveDataToLocalStorage();
+
+                    const badge = document.getElementById('badgeDataStatus');
+                    badge.innerHTML = `<i class="fa-solid fa-file-excel text-xs text-emerald-600"></i> ${escapeHtml(file.name)}`;
+                    badge.className = "bg-emerald-50 text-emerald-700 text-xs font-bold px-3 py-1 rounded-full border border-emerald-200 inline-flex items-center gap-1.5";
+
+                    processAndRenderAll();
+                    showToast(`Berhasil mengunggah ${parsedData.length} data ASN dari file Excel.`, "success");
+
+                } catch (err) {
+                    console.error(err);
+                    showToast("Gagal membaca file Excel. Pastikan format .xlsx atau .csv", "error");
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function resetToDemoData() {
+            currentData = [...DEMO_ASN_DATA];
+            saveDataToLocalStorage();
+            document.getElementById('excelFileInput').value = '';
+            
+            const badge = document.getElementById('badgeDataStatus');
+            badge.innerHTML = `<i class="fa-solid fa-database text-xs text-indigo-500"></i> Demo Dataset`;
+            badge.className = "bg-indigo-50 text-indigo-700 text-xs font-bold px-3 py-1 rounded-full border border-indigo-200 inline-flex items-center gap-1.5";
+
+            processAndRenderAll();
+            showToast("Database berhasil di-reset ke data demo bawaan.", "info");
+        }
+
+        function clearAllData() {
+            currentData = [];
+            saveDataToLocalStorage();
+            processAndRenderAll();
+            showToast("Semua data ASN dalam sistem telah dikosongkan.", "info");
+        }
+
+        function openAddModal() {
+            document.getElementById('editIndex').value = "-1";
+            document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-user-plus text-indigo-600"></i> Tambah Data ASN Baru';
+            document.getElementById('asnForm').reset();
+            document.getElementById('asnModal').classList.remove('hidden');
+        }
+
+        function openEditModal(index) {
+            const item = currentData[index];
+            if (!item) return;
+
+            document.getElementById('editIndex').value = index;
+            document.getElementById('modalTitle').innerHTML = '<i class="fa-solid fa-pen-to-square text-indigo-600"></i> Edit Data ASN';
+            
+            document.getElementById('inputNip').value = item.nip || '';
+            document.getElementById('inputNama').value = item.nama || '';
+            document.getElementById('inputJk').value = item.jk || 'Laki-laki';
+            document.getElementById('inputStatus').value = item.status || 'PNS';
+            document.getElementById('inputGolongan').value = item.golongan || '';
+            document.getElementById('inputJabatan').value = item.jabatan || '';
+            document.getElementById('inputUnitKerja').value = item.unit_kerja || '';
+            document.getElementById('inputPendidikan').value = item.pendidikan || '';
+
+            document.getElementById('asnModal').classList.remove('hidden');
+        }
+
+        function closeAsnModal() {
+            document.getElementById('asnModal').classList.add('hidden');
+        }
+
+        function saveAsnForm(e) {
+            e.preventDefault();
+            const editIndex = parseInt(document.getElementById('editIndex').value);
+
+            const newItem = {
+                nip: document.getElementById('inputNip').value.trim(),
+                nama: document.getElementById('inputNama').value.trim(),
+                jk: document.getElementById('inputJk').value,
+                status: document.getElementById('inputStatus').value,
+                golongan: document.getElementById('inputGolongan').value.trim(),
+                jabatan: document.getElementById('inputJabatan').value.trim(),
+                unit_kerja: document.getElementById('inputUnitKerja').value.trim(),
+                pendidikan: document.getElementById('inputPendidikan').value.trim(),
+                agama: 'Islam'
+            };
+
+            if (editIndex >= 0) {
+                currentData[editIndex] = newItem;
+                showToast("Data ASN berhasil diperbarui!", "success");
+            } else {
+                currentData.unshift(newItem);
+                showToast("Data ASN baru berhasil ditambahkan!", "success");
+            }
+
+            saveDataToLocalStorage();
+            closeAsnModal();
+            processAndRenderAll();
+        }
+
+        function deleteAsnItem(index) {
+            currentData.splice(index, 1);
+            saveDataToLocalStorage();
+            processAndRenderAll();
+            showToast("Data ASN berhasil dihapus.", "info");
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toastContainer');
+            const toast = document.createElement('div');
+            
+            const typeStyles = {
+                success: 'bg-slate-900 text-emerald-400 border-emerald-500/40',
+                error: 'bg-slate-900 text-rose-400 border-rose-500/40',
+                info: 'bg-slate-900 text-indigo-300 border-indigo-500/40'
+            };
+
+            const iconMap = {
+                success: 'fa-circle-check',
+                error: 'fa-triangle-exclamation',
+                info: 'fa-circle-info'
+            };
+
+            toast.className = `pointer-events-auto px-4 py-3 rounded-xl border shadow-xl text-xs font-semibold flex items-center gap-2.5 transition-all transform translate-y-2 opacity-0 ${typeStyles[type] || typeStyles.info}`;
+            toast.innerHTML = `<i class="fa-solid ${iconMap[type] || iconMap.info} text-base"></i> <span>${escapeHtml(message)}</span>`;
+
+            container.appendChild(toast);
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            }, 10);
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3500);
+        }
+
+        function escapeHtml(str) {
+            if (typeof str !== 'string') return str;
+            return str
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+    </script>
+</body>
+</html>
